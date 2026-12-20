@@ -13,15 +13,18 @@ pub use crate::error::{Full, PopError};
 
 /// The state every handle shares: the queue plus live-handle counts
 /// for disconnect detection.
+#[derive(Debug)]
 struct Shared<T> {
     queue: ArrayQueue<T>,
     producers: AtomicUsize,
     consumers: AtomicUsize,
 }
 
+#[derive(Debug)]
 pub struct Producer<T> {
     shared: Arc<Shared<T>>,
 }
+#[derive(Debug)]
 pub struct Consumer<T> {
     shared: Arc<Shared<T>>,
 }

@@ -2,7 +2,9 @@
 
 use crate::error::Full;
 
+#[derive(Debug)]
 pub struct Producer<T>(rtrb::Producer<T>);
+#[derive(Debug)]
 pub struct Consumer<T>(rtrb::Consumer<T>);
 
 /// Create a bounded SPSC queue with room for `capacity` items.
