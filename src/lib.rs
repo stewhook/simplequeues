@@ -1,5 +1,5 @@
-pub mod single;
-pub mod multi;
+pub mod spsc;
+pub mod mpsc;
 mod error;
 
 pub use error::{Full, PopError};
