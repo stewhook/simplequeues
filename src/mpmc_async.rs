@@ -201,7 +201,6 @@ impl<T> AsyncConsumer<T> {
         }
     }
 
-    // Confirm that this poll_ready implementation works.
     pub fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<bool> {
         loop {
             if !self.shared.queue.is_empty() {
@@ -246,9 +245,6 @@ impl<T> AsyncConsumer<T> {
     pub fn is_abandoned(&self) -> bool { self.shared.producers.load(Ordering::Acquire) == 0 }
 }
 
-impl<T> AsyncProducer<T> {
-
-}
 pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
     let shared = Arc::new(AsyncShared {
         queue: ArrayQueue::new(capacity),
