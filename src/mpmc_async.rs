@@ -144,6 +144,14 @@ impl<T> AsyncProducer<T> {
 }
 
 impl<T> AsyncConsumer<T> {
+    pub async fn recy(&mut self) -> Option<T> {
+        std::future::poll_fn(|cx| self.poll_pop(cx)).await
+    }
+
+    pub async fn ready(&mut self) -> bool {
+        std::future::poll_fn(|cx| self.poll_ready(cx)).await
+    }
+
     pub fn pop(&self) -> Option<T> {
         let item = self.shared.queue.pop()?;
         self.shared.not_full.notify(1.additional());
