@@ -37,6 +37,34 @@ impl<T> AsyncConsumer<T> {
         Some(v)
     }
 
+    pub fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<bool> {
+        if !self.inner.is_empty() {
+            return Poll::Ready(true)
+        }
+
+        if !self.signals.producer_alive.load(Acquire) {
+            return Poll::Ready(!self.inner.is_empty())
+        }
+
+        self.signals.not_empty.register(cx.waker());
+
+        if !self.inner.is_empty() {
+            return Poll::Ready(true)
+        }
+
+        if !self.signals.producer_alive.load(Acquire) {
+            return Poll::Ready(!self.inner.is_empty())
+        }
+
+        Poll::Pending
+    }
+
+    pub async fn ready(&mut self) -> bool {
+        std::future::poll_fn(|cx| self.poll_ready(cx)).await
+    }
+
+    // Non-awaiting functions and general helper functions for the async consumer below here:
+
     pub fn pop(&mut self) -> Option<T> {
         self.take()
     }
