@@ -2,7 +2,7 @@ use std::{sync::{Arc, atomic::{AtomicBool, Ordering::{Acquire, Release}}}, task:
 
 use atomic_waker::AtomicWaker;
 
-use crate::{Full, PopError};
+use crate::{Closed, Full, PopError};
 
 struct Signals {
     not_empty: AtomicWaker,
@@ -90,31 +90,6 @@ impl<T> AsyncConsumer<T> {
         Poll::Pending
     }
 
-    pub fn poll_space(&mut self, cx: &mut Context<'_>) -> Poll<bool> {
-        if !self.signals.consumer_alive.load(Acquire) {
-            return Poll::Ready(false);
-        }
-        if self.inner.slots() > 0 {
-            return Poll::Ready(true)
-        }
-
-        self.signals.not_full.register(cx.waker());
-
-        if !self.signals.consumer_alive.load(Acquire) {
-            return Poll::Ready(true)
-        }
-
-        if self.inner.slots() > 0 {
-            return Poll::Ready(true)
-        }
-
-        Poll::Pending
-    }
-
-    pub async fn wait_for_space(&mut self) -> bool {
-        std::future::poll_fn(|cx| self.poll_space(cx)).await
-    }
-
     pub async fn ready(&mut self) -> bool {
         std::future::poll_fn(|cx| self.poll_ready(cx)).await
     }
@@ -161,10 +136,6 @@ impl<T> AsyncConsumer<T> {
         self.inner.is_empty()
     }
 
-    pub fn free_slots(&self) -> usize { // difference between this and len()?
-        self.inner.slots()
-    }
-
     pub fn is_abandoned(&self) -> bool {
         !self.signals.producer_alive.load(Acquire)
     }
@@ -175,6 +146,48 @@ impl<T> AsyncProducer<T> {
         self.inner.push(item).map_err(|rtrb::PushError::Full(v)| Full(v))?;
         self.signals.not_empty.wake();
         Ok(())
+    }
+
+    pub fn poll_space(&mut self, cx: &mut Context<'_>) -> Poll<bool> {
+        if !self.signals.consumer_alive.load(Acquire) {
+            return Poll::Ready(false);
+        }
+        if self.inner.slots() > 0 {
+            return Poll::Ready(true)
+        }
+
+        self.signals.not_full.register(cx.waker());
+
+        if !self.signals.consumer_alive.load(Acquire) {
+            return Poll::Ready(true)
+        }
+
+        if self.inner.slots() > 0 {
+            return Poll::Ready(true)
+        }
+
+        Poll::Pending
+    }
+
+    pub async fn wait_for_space(&mut self) -> bool {
+        std::future::poll_fn(|cx| self.poll_space(cx)).await
+    }
+
+    pub async fn send(&mut self, item: T) -> Result<(), Closed<T>> {
+        let mut item = item;
+        loop {
+            if !self.wait_for_space().await {
+                return Err(Closed(item))
+            }
+            match self.push(item) {
+                Ok(()) => return Ok(()),
+                Err(Full(back)) => item = back,
+            }
+        }
+    }
+
+    pub fn free_slots(&self) -> usize {
+        self.inner.slots()
     }
 }
 
