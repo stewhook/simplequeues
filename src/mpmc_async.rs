@@ -75,6 +75,10 @@ impl<T> AsyncConsumer<T> {
 
         self.pop().ok_or(PopError::Disconnected)
     }
+
+    pub fn len(&self) -> usize { self.shared.queue.len() }
+    pub fn is_empty(&self) -> bool { self.shared.queue.is_empty() }
+    pub fn is_abandoned(&self) -> bool { self.shared.producers.load(Ordering::Acquire) == 0 }
 }
 
 pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
