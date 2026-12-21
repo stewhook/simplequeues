@@ -158,6 +158,15 @@ impl<T> AsyncConsumer<T> {
         Some(item)
     }
 
+    pub fn pop_batch(&self, max: usize) -> PopBatch<'_, T> {
+        PopBatch {
+            queue: &self.shared.queue,
+            remaining: max,
+            popped: 0,
+            not_full: &self.shared.not_full
+        }
+    }
+
     pub fn try_pop(&self) -> Result<T, PopError> {
         if let Some(item) = self.pop() {
             return Ok(item)
