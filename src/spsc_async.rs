@@ -63,6 +63,10 @@ impl<T> AsyncConsumer<T> {
         std::future::poll_fn(|cx| self.poll_ready(cx)).await
     }
 
+    pub async fn recv(&mut self) -> Option<T> {
+        std::future::poll_fn(|cx| self.poll_pop(cx)).await
+    }
+
     // Non-awaiting functions and general helper functions for the async consumer below here:
 
     pub fn pop(&mut self) -> Option<T> {
