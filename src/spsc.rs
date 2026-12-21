@@ -91,5 +91,5 @@ impl<T> Consumer<T> {
     pub fn is_abandoned(&self) -> bool { self.0.is_abandoned() }
 }
 
-// This must be conditional with the async feature.
+#[cfg(feature = "async")]
 pub use crate::spsc_async::{AsyncConsumer, AsyncProducer, bounded_async};
