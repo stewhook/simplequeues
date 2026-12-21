@@ -1,2 +1,1 @@
-# Currently only used and optimized for use within Occam Trading.
-# Not battle hardened, tread carefully.
+# Not currently optimized for production please wait for v0.2.0 to use in a production system. ~Occam
