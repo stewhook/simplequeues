@@ -90,6 +90,31 @@ impl<T> AsyncConsumer<T> {
         Poll::Pending
     }
 
+    pub fn poll_space(&mut self, cx: &mut Context<'_>) -> Poll<bool> {
+        if !self.signals.consumer_alive.load(Acquire) {
+            return Poll::Ready(false);
+        }
+        if self.inner.slots() > 0 {
+            return Poll::Ready(true)
+        }
+
+        self.signals.not_full.register(cx.waker());
+
+        if !self.signals.consumer_alive.load(Acquire) {
+            return Poll::Ready(true)
+        }
+
+        if self.inner.slots() > 0 {
+            return Poll::Ready(true)
+        }
+
+        Poll::Pending
+    }
+
+    pub async fn wait_for_space(&mut self) -> bool {
+        std::future::poll_fn(|cx| self.poll_space(cx)).await
+    }
+
     pub async fn ready(&mut self) -> bool {
         std::future::poll_fn(|cx| self.poll_ready(cx)).await
     }
@@ -134,6 +159,10 @@ impl<T> AsyncConsumer<T> {
     }
     pub fn is_empty(&self) -> bool {
         self.inner.is_empty()
+    }
+
+    pub fn free_slots(&self) -> usize { // difference between this and len()?
+        self.inner.slots()
     }
 
     pub fn is_abandoned(&self) -> bool {
