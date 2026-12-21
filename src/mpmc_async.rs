@@ -1,4 +1,4 @@
-use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+use std::{sync::{Arc, atomic::{AtomicUsize, Ordering}}, task::{Context, Poll}};
 
 use crossbeam_queue::ArrayQueue;
 use event_listener::{Event, EventListener, IntoNotification};
@@ -82,6 +82,45 @@ impl<T> AsyncConsumer<T> {
         }
 
         self.pop().ok_or(PopError::Disconnected)
+    }
+
+    pub fn poll_pop(&mut self, cx: &mut Context<'_>) -> Poll<Option<T>> {
+        loop {
+            if let Some(item) = self.pop() {
+                self.listener = None;
+                return Poll::Ready(Some(item))
+            }
+
+            if self.shared.producers.load(Ordering::Acquire) == 0 {
+                self.listener = None;
+                return Poll::Ready(self.pop())
+            }
+
+            if self.listener.is_none() {
+                self.listener = Some(self.shared.not_empty.listen());
+            }
+
+            if let Some(item) = self.pop() {
+                self.listener = None;
+                return Poll::Ready(Some(item))
+            }
+
+            if self.shared.producers.load(Ordering::Acquire) == 0 {
+                self.listener = None;
+                return Poll::Ready(self.pop());
+            }
+
+            // The listener borrow must end before the next assignment to `self.listener`.
+            let notified = {
+                let listener = self.listener.as_mut().expect("listener armed");
+                std::pin::Pin::new(listener).poll(cx).is_ready()
+            };
+            if notified {
+                self.listener = None;
+            } else {
+                return Poll::Pending
+            }
+        }
     }
 
     pub fn len(&self) -> usize { self.shared.queue.len() }
