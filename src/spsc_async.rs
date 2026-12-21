@@ -19,6 +19,32 @@ pub struct AsyncConsumer<T> {
     signals: Arc<Signals>
 }
 
+pub struct PopBatch<'a, T> {
+    chunk: Option<rtrb::chunks::ReadChunkIntoIter<'a, T>>,
+    signals: &'a Signals,
+    popped: bool
+}
+
+impl<T> Iterator for PopBatch<'_, T> {
+    type Item = T;
+    fn next(&mut self) -> Option<T> {
+        let v = self.chunk.as_mut()?.next()?;
+        self.popped = true;
+        Some(v)
+    }
+}
+
+impl<T> Drop for PopBatch<'_, T> {
+    fn drop(&mut self) {
+        // Drop the rtrb iterator first so consumed slots are committed
+        // before a waiting producer is woken.
+        self.chunk.take();
+        if self.popped {
+            self.signals.not_full.wake();
+        }
+    }
+}
+
 impl<T> AsyncConsumer<T> {
     pub fn poll_pop(&mut self, cx: &mut Context<'_>) -> Poll<Option<T>> {
         if let Some(v) = self.take() { return Poll::Ready(Some(v)) }
@@ -68,6 +94,15 @@ impl<T> AsyncConsumer<T> {
     }
 
     // Non-awaiting functions and general helper functions for the async consumer below here:
+
+    pub fn pop_batch(&mut self, max: usize) -> PopBatch<'_, T> {
+        let n = self.inner.slots().min(max);
+        PopBatch {
+            chunk: self.inner.read_chunk(n).expect("n <= available slots"),
+            signals: &self.signals,
+            popped: false,
+        }
+    }
 
     pub fn pop(&mut self) -> Option<T> {
         self.take()
