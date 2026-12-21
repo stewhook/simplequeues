@@ -177,7 +177,7 @@ impl<T> AsyncProducer<T> {
         self.signals.not_full.register(cx.waker());
 
         if !self.signals.consumer_alive.load(Acquire) {
-            return Poll::Ready(true)
+            return Poll::Ready(false)
         }
 
         if self.inner.slots() > 0 {
@@ -206,6 +206,10 @@ impl<T> AsyncProducer<T> {
 
     pub fn free_slots(&self) -> usize {
         self.inner.slots()
+    }
+
+    pub fn is_abandoned(&self) -> bool {
+        !self.signals.consumer_alive.load(Acquire)
     }
 }
 

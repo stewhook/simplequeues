@@ -90,3 +90,6 @@ impl<T> Consumer<T> {
     /// True if the producer has been dropped.
     pub fn is_abandoned(&self) -> bool { self.0.is_abandoned() }
 }
+
+// This must be conditional with the async feature.
+pub use crate::spsc_async::{AsyncConsumer, AsyncProducer, bounded_async};
