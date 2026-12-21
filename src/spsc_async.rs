@@ -54,7 +54,7 @@ impl<T> Drop for AsyncProducer<T> {
 }
 impl<T> Drop for AsyncConsumer<T> {
     fn drop(&mut self) {
-        self.signals.producer_alive.store(false, Release);
+        self.signals.consumer_alive.store(false, Release);
         self.signals.not_full.wake();
     }
 }
