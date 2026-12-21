@@ -3,7 +3,7 @@ use std::{sync::{Arc, atomic::{AtomicUsize, Ordering}}, task::{Context, Poll}};
 use crossbeam_queue::ArrayQueue;
 use event_listener::{Event, EventListener, IntoNotification};
 
-use crate::{Full, PopError};
+use crate::{Closed, Full, PopError};
 
 struct AsyncShared<T> {
     queue: ArrayQueue<T>,
@@ -76,6 +76,33 @@ impl<T> Drop for AsyncConsumer<T> {
 }
 
 impl<T> AsyncProducer<T> {
+    pub async fn wait_for_space(&self) -> bool {
+        loop {
+            if self.is_abandoned() { return false }
+            if self.free_slots() > 0 { return true }
+
+            let listener = self.shared.not_full.listen();
+
+            if self.is_abandoned() { return false }
+            if self.free_slots() > 0 { return true }
+
+            listener.await
+        }
+    }
+
+    pub async fn send(&self, mut item: T) -> Result<(), Closed<T>> {
+        loop {
+            if !self.wait_for_space().await {
+                return Err(Closed(item))
+            }
+
+            match self.push(item) {
+                Ok(()) => return Ok(()),
+                Err(Full(back)) => item = back,
+            }
+        }
+    }
+
     pub fn push(&self, item: T) -> Result<(), Full<T>> {
         self.shared.queue.push(item).map_err(Full)?;
         self.shared.not_empty.notify(1.additional());
