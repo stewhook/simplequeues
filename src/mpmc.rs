@@ -148,4 +148,4 @@ impl<T> Drop for Consumer<T> {
 }
 
 #[cfg(feature = "async")]
-pub use crate::mpmc_async::{AsyncConsumer, AsyncProducer, bounded_async};
+pub use crate::mpmc_async::{AsyncConsumer, AsyncProducer, PopBatch, bounded_async};
