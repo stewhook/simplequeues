@@ -19,29 +19,34 @@ pub struct AsyncConsumer<T> {
     signals: Arc<Signals>
 }
 
-pub struct PopBatch<'a, T> {
-    chunk: Option<rtrb::chunks::ReadChunkIntoIter<'a, T>>,
+/// Wakes a producer waiting for space. Dropped after the read iterator, so
+/// consumed slots are already committed when the wake runs.
+struct WakeNotFull<'a> {
     signals: &'a Signals,
-    popped: bool
+    popped: bool,
+}
+
+impl Drop for WakeNotFull<'_> {
+    fn drop(&mut self) {
+        if self.popped {
+            self.signals.not_full.wake();
+        }
+    }
+}
+
+pub struct PopBatch<'a, T> {
+    // Field order matters: `chunk` drops first and commits consumed slots,
+    // then `wake` notifies a producer waiting for space.
+    chunk: rtrb::chunks::ReadChunkIntoIter<'a, T>,
+    wake: WakeNotFull<'a>,
 }
 
 impl<T> Iterator for PopBatch<'_, T> {
     type Item = T;
     fn next(&mut self) -> Option<T> {
-        let v = self.chunk.as_mut()?.next()?;
-        self.popped = true;
+        let v = self.chunk.next()?;
+        self.wake.popped = true;
         Some(v)
-    }
-}
-
-impl<T> Drop for PopBatch<'_, T> {
-    fn drop(&mut self) {
-        // Drop the rtrb iterator first so consumed slots are committed
-        // before a waiting producer is woken.
-        self.chunk.take();
-        if self.popped {
-            self.signals.not_full.wake();
-        }
     }
 }
 
@@ -98,9 +103,11 @@ impl<T> AsyncConsumer<T> {
     pub fn pop_batch(&mut self, max: usize) -> PopBatch<'_, T> {
         let n = self.inner.slots().min(max);
         PopBatch {
-            chunk: self.inner.read_chunk(n).expect("n <= available slots"),
-            signals: &self.signals,
-            popped: false,
+            chunk: self.inner.read_chunk(n).expect("n <= available slots").into_iter(),
+            wake: WakeNotFull {
+                signals: &self.signals,
+                popped: false,
+            },
         }
     }
 
