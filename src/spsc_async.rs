@@ -2,7 +2,7 @@ use std::{sync::{Arc, atomic::{AtomicBool, Ordering::{Acquire, Release}}}, task:
 
 use atomic_waker::AtomicWaker;
 
-use crate::Full;
+use crate::{Full, PopError};
 
 struct Signals {
     not_empty: AtomicWaker,
@@ -35,6 +35,35 @@ impl<T> AsyncConsumer<T> {
         let v = self.inner.pop().ok()?;
         self.signals.not_full.wake();
         Some(v)
+    }
+
+    pub fn pop(&mut self) -> Option<T> {
+        self.take()
+    }
+
+    pub fn try_pop(&mut self) -> Result<T, PopError> {
+        if let Some(v) = self.take() {
+            return Ok(v)
+        }
+
+        if self.signals.producer_alive.load(Acquire) {
+            return Err(PopError::Empty)
+        }
+
+        // Producer is gone. Its last pushes happened before the Release store
+        // that this Acquire load just synchronized with.
+        self.take().ok_or(PopError::Disconnected)
+    }
+
+    pub fn len(&self) -> usize {
+        self.inner.slots()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
+    pub fn is_abandoned(&self) -> bool {
+        !self.signals.producer_alive.load(Acquire)
     }
 }
 
