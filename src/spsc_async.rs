@@ -222,6 +222,13 @@ impl<T> Drop for AsyncConsumer<T> {
     }
 }
 
+impl<T> futures_core::Stream for AsyncConsumer<T> {
+    type Item = T;
+    fn poll_next(mut self: std::pin::Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.poll_pop(cx)        
+    }
+}
+
 pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
     let (tx, rx) = rtrb::RingBuffer::new(capacity);
     let signals = Arc::new(Signals {
