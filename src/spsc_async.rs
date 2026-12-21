@@ -148,6 +148,24 @@ impl<T> AsyncProducer<T> {
         Ok(())
     }
 
+    pub fn push_batch<I>(&mut self, items: I) -> Result<(), Full<I::IntoIter>>
+    where
+        I: IntoIterator<Item = T>,
+        I::IntoIter: ExactSizeIterator,
+        {
+            let mut iter = items.into_iter();
+            let n = iter.len();
+            match self.inner.write_chunk_uninit(n) {
+                Ok(chunk) => {
+                    let written = chunk.fill_from_iter(&mut iter);
+                    debug_assert_eq!(written, n, "ExactSizeIterator::len() was wrong");
+                    self.signals.not_empty.wake();
+                    Ok(())
+                },
+                Err(_) => Err(Full(iter))
+            }
+    }
+
     pub fn poll_space(&mut self, cx: &mut Context<'_>) -> Poll<bool> {
         if !self.signals.consumer_alive.load(Acquire) {
             return Poll::Ready(false);
