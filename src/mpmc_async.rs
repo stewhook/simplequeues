@@ -20,6 +20,32 @@ pub struct AsyncConsumer<T> {
     listener: Option<EventListener>
 }
 
+pub struct PopBatch<'a, T> {
+    queue: &'a ArrayQueue<T>,
+    remaining: usize,
+    popped: usize,
+    not_full: &'a Event,
+}
+
+impl<T> Iterator for PopBatch<'_, T> {
+    type Item = T;
+    fn next(&mut self) -> Option<T> {
+        if self.remaining == 0 { return None }
+        self.remaining -= 1;
+        let item = self.queue.pop()?;
+        self.popped += 1;
+        Some(item)
+    }
+}
+
+impl<T> Drop for PopBatch<'_, T> {
+    fn drop(&mut self) {
+        if self.popped > 0 {
+            self.not_full.notify(self.popped.additional());
+        }
+    }
+}
+
 impl<T> Clone for AsyncProducer<T> {
     fn clone(&self) -> Self {
         self.shared.producers.fetch_add(1, Ordering::Relaxed);
@@ -123,6 +149,7 @@ impl<T> AsyncConsumer<T> {
         }
     }
 
+    // Confirm that this poll_ready implementation works.
     pub fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<bool> {
         loop {
             if !self.shared.queue.is_empty() {
@@ -167,6 +194,9 @@ impl<T> AsyncConsumer<T> {
     pub fn is_abandoned(&self) -> bool { self.shared.producers.load(Ordering::Acquire) == 0 }
 }
 
+impl<T> AsyncProducer<T> {
+
+}
 pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
     let shared = Arc::new(AsyncShared {
         queue: ArrayQueue::new(capacity),
