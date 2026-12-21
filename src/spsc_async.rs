@@ -52,3 +52,7 @@ impl<T> Drop for AsyncProducer<T> {
         self.signals.not_empty.wake();
     }
 }
+
+pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
+    
+}

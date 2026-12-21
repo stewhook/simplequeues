@@ -17,3 +17,7 @@ pub struct AsyncConsumer<T> {
     shared: Arc<AsyncShared<T>>,
     listener: Option<EventListener>
 }
+
+pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
+    
+}
