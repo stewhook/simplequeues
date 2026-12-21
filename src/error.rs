@@ -14,6 +14,18 @@ impl<T> fmt::Display for Full<T> {
 }
 impl<T> core::error::Error for Full<T> {}
 
+pub struct Closed<T>(pub T);
+impl<T> Closed<T> {
+    pub fn into_inner(self) -> T { self.0 }
+}
+impl<T> fmt::Debug for Closed<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str("Closed(..)") }
+}
+impl<T> fmt::Display for Closed<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str("Closed") }
+}
+impl<T> core::error::Error for Closed<T> {}
+
 /// Why a pop returned nothing.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
