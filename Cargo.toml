@@ -12,8 +12,11 @@ categories = ["concurrency", "data-structures"]
 exclude = [".github/"]
 
 [dependencies]
-rtrb = "0.4.1"
 crossbeam-queue = "0.3.14"
+rtrb = "0.4.1"
+atomic-waker  = { version = "1",   optional = true }
+event-listener = { version = "5", optional = true }
+futures-core  = { version = "0.3", optional = true, default-features = false }
 
 [features]
 default = []
