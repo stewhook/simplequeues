@@ -2,6 +2,8 @@ use std::{sync::{Arc, atomic::{AtomicBool, Ordering::Acquire}}, task::{Context, 
 
 use atomic_waker::AtomicWaker;
 
+use crate::Full;
+
 struct Signals {
     not_empty: AtomicWaker,
     not_full: AtomicWaker,
@@ -33,5 +35,13 @@ impl<T> AsyncConsumer<T> {
         let v = self.inner.pop().ok()?;
         self.signals.not_full.wake();
         Some(v)
+    }
+}
+
+impl<T> AsyncProducer<T> {
+    pub fn push(&mut self, item: T) -> Result<(), Full<T>> {
+        self.inner.push(item).map_err(|rtrb::PushError::Full(v)| Full(v))?;
+        self.signals.not_empty.wake();
+        Ok(())
     }
 }
