@@ -75,6 +75,13 @@ impl<T> Drop for AsyncConsumer<T> {
     }
 }
 
+impl<T> futures_core::Stream for AsyncConsumer<T> {
+    type Item = T;
+    fn poll_next(mut self: std::pin::Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<T>> {
+        self.poll_pop(cx)        
+    }
+}
+
 impl<T> AsyncProducer<T> {
     pub async fn wait_for_space(&self) -> bool {
         loop {
