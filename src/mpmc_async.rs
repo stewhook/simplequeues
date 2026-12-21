@@ -1,4 +1,4 @@
-use std::sync::{Arc, atomic::AtomicUsize};
+use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
 
 use crossbeam_queue::ArrayQueue;
 use event_listener::{Event, EventListener};
@@ -16,6 +16,19 @@ pub struct AsyncProducer<T> {
 pub struct AsyncConsumer<T> {
     shared: Arc<AsyncShared<T>>,
     listener: Option<EventListener>
+}
+
+impl<T> Clone for AsyncProducer<T> {
+    fn clone(&self) -> Self {
+        self.shared.producers.fetch_add(1, Ordering::Relaxed);
+        AsyncProducer { shared: Arc::clone(&self.shared) }
+    }
+}
+impl<T> Clone for AsyncConsumer<T> {
+    fn clone(&self) -> Self {
+        self.shared.consumers.fetch_add(1, Ordering::Relaxed);
+        AsyncConsumer { shared: Arc::clone(&self.shared), listener: None }
+    }
 }
 
 pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
