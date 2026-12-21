@@ -24,10 +24,26 @@ impl<T> Clone for AsyncProducer<T> {
         AsyncProducer { shared: Arc::clone(&self.shared) }
     }
 }
+impl<T> Drop for AsyncProducer<T> {
+    fn drop(&mut self) {
+        let prev = self.shared.producers.fetch_sub(1, Ordering::Release);
+        if prev == 1 {
+            self.shared.not_empty.notify(usize::MAX);
+        }
+    }
+}
 impl<T> Clone for AsyncConsumer<T> {
     fn clone(&self) -> Self {
         self.shared.consumers.fetch_add(1, Ordering::Relaxed);
         AsyncConsumer { shared: Arc::clone(&self.shared), listener: None }
+    }
+}
+impl<T> Drop for AsyncConsumer<T> {
+    fn drop(&mut self) {
+        let prev = self.shared.consumers.fetch_sub(1, Ordering::Release);
+        if prev == 1 {
+            self.shared.not_full.notify(usize::MAX);
+        }
     }
 }
 
