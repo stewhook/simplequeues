@@ -1,4 +1,4 @@
-use std::sync::{Arc, atomic::AtomicBool};
+use std::{sync::{Arc, atomic::{AtomicBool, Ordering::Acquire}}, task::{Context, Poll}};
 
 use atomic_waker::AtomicWaker;
 
@@ -15,4 +15,23 @@ pub struct AsyncProducer<T> {
 pub struct AsyncConsumer<T> {
     inner: rtrb::Consumer<T>,
     signals: Arc<Signals>
+}
+
+impl<T> AsyncConsumer<T> {
+    pub fn poll_pop(&mut self, cx: &mut Context<'_>) -> Poll<Option<T>> {
+        if let Some(v) = self.take() { return Poll::Ready(Some(v)) }
+        if !self.signals.producer_alive.load(Acquire) { return Poll::Ready(self.take()); }
+
+        self.signals.not_empty.register(cx.waker());
+
+        if let Some(v) = self.take() { return Poll::Ready(Some(v)) }
+        if !self.signals.producer_alive.load(Acquire) { return Poll::Ready(self.take()); }
+        Poll::Pending
+    }
+
+    fn take(&mut self) -> Option<T> {
+        let v = self.inner.pop().ok()?;
+        self.signals.not_full.wake();
+        Some(v)
+    }
 }
