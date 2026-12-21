@@ -82,6 +82,24 @@ impl<T> AsyncProducer<T> {
         Ok(())
     }
 
+    pub fn push_iter<I: Iterator<Item = T>>(&self, iter: &mut I) -> Result<usize, Full<T>> {
+        let mut pushed = 0;
+        for item in iter.by_ref() {
+            if let Err(rejected) = self.shared.queue.push(item) {
+                if pushed > 0 {
+                    self.shared.not_empty.notify(pushed.additional());
+                }
+                return Err(Full(rejected))
+            }
+            pushed += 1;
+        }
+        if pushed > 0 {
+            self.shared.not_empty.notify(pushed.additional());
+        }
+
+        Ok(pushed)
+    }
+
     pub fn free_slots(&self) -> usize {
         self.shared.queue.capacity().saturating_sub(self.shared.queue.len())
     }
