@@ -19,5 +19,15 @@ pub struct AsyncConsumer<T> {
 }
 
 pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
-    
+    let shared = Arc::new(AsyncShared {
+        queue: ArrayQueue::new(capacity),
+        producers: AtomicUsize::new(1),
+        consumers: AtomicUsize::new(1),
+        not_empty: Event::new(),
+        not_full: Event::new()
+    });
+    (
+        AsyncProducer { shared: Arc::clone(&shared) },
+        AsyncConsumer { shared: Arc::clone(&shared), listener: None },
+    )
 }
