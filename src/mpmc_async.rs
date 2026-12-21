@@ -55,6 +55,14 @@ impl<T> AsyncProducer<T> {
         self.shared.not_empty.notify(1.additional());
         Ok(())
     }
+
+    pub fn free_slots(&self) -> usize {
+        self.shared.queue.capacity().saturating_sub(self.shared.queue.len())
+    }
+
+    pub fn is_abandoned(&self) -> bool {
+        self.shared.consumers.load(Ordering::Acquire) == 0
+    }
 }
 
 impl<T> AsyncConsumer<T> {
