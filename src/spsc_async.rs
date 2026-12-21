@@ -52,6 +52,12 @@ impl<T> Drop for AsyncProducer<T> {
         self.signals.not_empty.wake();
     }
 }
+impl<T> Drop for AsyncConsumer<T> {
+    fn drop(&mut self) {
+        self.signals.producer_alive.store(false, Release);
+        self.signals.not_full.wake();
+    }
+}
 
 pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
     let (tx, rx) = rtrb::RingBuffer::new(capacity);
