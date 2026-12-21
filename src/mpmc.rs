@@ -146,3 +146,6 @@ impl<T> Drop for Consumer<T> {
         self.shared.consumers.fetch_sub(1, Ordering::Release);
     }
 }
+
+#[cfg(feature = "async")]
+pub use crate::mpmc_async::{AsyncConsumer, AsyncProducer, bounded_async};
