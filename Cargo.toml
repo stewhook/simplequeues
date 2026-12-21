@@ -11,16 +11,12 @@ keywords = ["spsc", "mpmc", "lock-free", "ring-buffer", "real-time"]
 categories = ["concurrency", "data-structures"]
 exclude = [".github/"]
 
-[features]
-default = []
-async = ["dep:atomic-waker", "dep:event-listener", "dep:futures-core"]
-
 [dependencies]
 crossbeam-queue = "0.3.14"
 rtrb = "0.4.1"
-atomic-waker  = { version = "1",   optional = true }
-event-listener = { version = "5", optional = true }
-futures-core  = { version = "0.3", optional = true, default-features = false }
+atomic-waker  = { version = "1", optional = false }
+event-listener = { version = "5", optional = false }
+futures-core  = { version = "0.3", optional = false, default-features = false }
 
 [package.metadata.docs.rs]
 all-features = true
