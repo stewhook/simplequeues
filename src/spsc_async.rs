@@ -54,5 +54,15 @@ impl<T> Drop for AsyncProducer<T> {
 }
 
 pub fn bounded_async<T>(capacity: usize) -> (AsyncProducer<T>, AsyncConsumer<T>) {
-    
+    let (tx, rx) = rtrb::RingBuffer::new(capacity);
+    let signals = Arc::new(Signals {
+        not_empty: AtomicWaker::new(),
+        not_full: AtomicWaker::new(),
+        producer_alive: AtomicBool::new(true),
+        consumer_alive: AtomicBool::new(true),
+    });
+    (
+        AsyncProducer { inner: tx, signals: Arc::clone(&signals) },
+        AsyncConsumer { inner: rx, signals }
+    )
 }
