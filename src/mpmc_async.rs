@@ -144,7 +144,7 @@ impl<T> AsyncProducer<T> {
 }
 
 impl<T> AsyncConsumer<T> {
-    pub async fn recy(&mut self) -> Option<T> {
+    pub async fn recv(&mut self) -> Option<T> {
         std::future::poll_fn(|cx| self.poll_pop(cx)).await
     }
 
