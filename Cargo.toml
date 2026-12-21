@@ -21,3 +21,6 @@ futures-core  = { version = "0.3", optional = true, default-features = false }
 [features]
 default = []
 async = ["dep:atomic-waker", "dep:event-listener", "dep:futures-core"]
+
+[package.metadata.docs.rs]
+all-features = true
