@@ -1,7 +1,9 @@
 use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
 
 use crossbeam_queue::ArrayQueue;
-use event_listener::{Event, EventListener};
+use event_listener::{Event, EventListener, IntoNotification};
+
+use crate::Full;
 
 struct AsyncShared<T> {
     queue: ArrayQueue<T>,
@@ -44,6 +46,22 @@ impl<T> Drop for AsyncConsumer<T> {
         if prev == 1 {
             self.shared.not_full.notify(usize::MAX);
         }
+    }
+}
+
+impl<T> AsyncProducer<T> {
+    pub fn push(&self, item: T) -> Result<(), Full<T>> {
+        self.shared.queue.push(item).map_err(Full)?;
+        self.shared.not_empty.notify(1.additional());
+        Ok(())
+    }
+}
+
+impl<T> AsyncConsumer<T> {
+    pub fn pop(&self) -> Option<T> {
+        let item = self.shared.queue.pop()?;
+        self.shared.not_full.notify(1.additional());
+        Some(item)
     }
 }
 
