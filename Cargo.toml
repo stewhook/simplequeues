@@ -14,3 +14,7 @@ exclude = [".github/"]
 [dependencies]
 rtrb = "0.4.1"
 crossbeam-queue = "0.3.14"
+
+[features]
+default = []
+async = ["dep:atomic-waker", "dep:event-listener", "dep:futures-core"]
