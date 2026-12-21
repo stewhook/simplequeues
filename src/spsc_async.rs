@@ -1,4 +1,4 @@
-use std::{sync::{Arc, atomic::{AtomicBool, Ordering::Acquire}}, task::{Context, Poll}};
+use std::{sync::{Arc, atomic::{AtomicBool, Ordering::{Acquire, Release}}}, task::{Context, Poll}};
 
 use atomic_waker::AtomicWaker;
 
@@ -43,5 +43,12 @@ impl<T> AsyncProducer<T> {
         self.inner.push(item).map_err(|rtrb::PushError::Full(v)| Full(v))?;
         self.signals.not_empty.wake();
         Ok(())
+    }
+}
+
+impl<T> Drop for AsyncProducer<T> {
+    fn drop(&mut self) {
+        self.signals.producer_alive.store(false, Release);
+        self.signals.not_empty.wake();
     }
 }
