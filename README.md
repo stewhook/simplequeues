@@ -6,20 +6,20 @@ One producer and one consumer, including a realtime thread, get a wait-free ring
 
 [API reference](https://docs.rs/simplequeues) · [Repository](https://github.com/stewhook/simplequeues)
 
-**0.2.0** · MSRV 1.85 · MIT
+**0.2.1** · MSRV 1.85 · MIT
 
 ## Install
 
 ```toml
 [dependencies]
-simplequeues = "0.2.0"
+simplequeues = "0.2.1"
 ```
 
 Async waiting:
 
 ```toml
 [dependencies]
-simplequeues = { version = "0.2.0", features = ["async"] }
+simplequeues = { version = "0.2.1", features = ["async"] }
 ```
 
 Default features are empty. Without `async`, the crate depends only on `rtrb` and `crossbeam-queue`.
