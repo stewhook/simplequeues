@@ -1,5 +1,31 @@
-//! src/mpmc_async.rs: async bounded multi-producer multi-consumer queue
-//! (crossbeam-queue's ArrayQueue plus event-listener for waiting).
+//! Async bounded multi-producer, multi-consumer queue.
+//!
+//! Public behavior is documented on [`AsyncProducer`], [`AsyncConsumer`], and
+//! [`bounded_async`]. This module is private; those items are re-exported from
+//! [`crate::mpmc`].
+//!
+//! # Invariants
+//!
+//! 1. Arm a listener, re-check the queue and the live-handle count, and only
+//!    then await. A push or drop in the gap has to be caught by the second check.
+//! 2. `Drop` publishes the new count with `Release` before `notify`. A waiter
+//!    that observes zero with `Acquire` then pops (or looks for a free slot)
+//!    again, so a push that happened before the drop is still visible.
+//! 3. The last producer (`fetch_sub` returns 1) notifies `not_empty` with
+//!    `usize::MAX`. The last consumer does the same on `not_full`. Earlier drops
+//!    notify nobody.
+//! 4. `recv`, `ready`, `send`, and `wait_for_space` use a stack `listener!` and
+//!    never write `AsyncConsumer::listener`. Dropping that stack listener
+//!    forwards a notification it already received, which is why cancelling one
+//!    waiter does not swallow a wakeup meant for another. `poll_pop`,
+//!    `poll_ready`, and `Stream::poll_next` store a heap listener on the handle.
+//!    Stopping after `Pending` on those methods can hold a wakeup.
+//! 5. `bounded_async` calls `notify(0)` on both events so their heap state
+//!    exists before the first real push. The four waiting methods above stay on
+//!    the stack listener and do not allocate. `Event::listen` (the poll methods)
+//!    allocates when the task actually sleeps.
+//! 6. `PopBatch` notifies `not_full` once, from `Drop`, for the number of items
+//!    it popped. `Iterator::next` must not also notify.
 
 use std::{sync::{Arc, atomic::{AtomicUsize, Ordering}}, task::{Context, Poll}};
 
